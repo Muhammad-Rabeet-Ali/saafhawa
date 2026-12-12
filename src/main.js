@@ -11,4 +11,3 @@ console.log(error instanceof Error, error instanceof ApiError);
 
 const url = `${AIR_QUALITY_URL}?latitude=31.55&longitude=74.34&current=us_aqi,pm2_5`;
 console.log(await fetchJSON(url));
-
