@@ -3,6 +3,9 @@ import { ApiError , NetworkError , TimeoutError } from "./services/errors.js";
 import { fetchJSON } from "./services/http.js";
 import { AIR_QUALITY_URL } from "./constants.js";
 import { getCurrent } from "./services/airService.js";
+import { Store , initialState } from "./store.js";
+const store = new Store(initialState);
+const stop = store.subscribe((state) => console.log("changed:", state.status));
 
 console.log(AQI_BANDS[0].label);
 
@@ -19,3 +22,9 @@ const cities = [
   { lat: 33.69, lon: 73.05 }, 
 ];
 console.log(await getCurrent(cities));
+
+
+
+store.setState({ status: "loading" });
+stop();
+store.setState({ status: "success" });
