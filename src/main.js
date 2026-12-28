@@ -1,52 +1,121 @@
 import { getCurrent } from "./services/airService.js";
-import { Store , initialState } from "./store.js";
+import { Store, initialState } from "./store.js";
 import { render } from "./ui/cityList.js";
-const store = new Store(initialState);
+import { createSearchPanel } from "./ui/searchPanel.js";
+import { loadCities, saveCities } from "./storage.js";
+const store = new Store({ ...initialState, cities: loadCities() });
 const stop = store.subscribe((state) => console.log("changed:", state.status));
-export const temporaryData = {
-  "results": [
-    {
-      "id": 1172451,
-      "name": "Lahore",
-      "latitude": 31.558,
-      "longitude": 74.35071,
-      "elevation": 216,
-      "feature_code": "PPLA",
-      "country_code": "PK",
-      "admin1_id": 1167710,
-      "admin2_id": 1172449,
-      "timezone": "Asia/Karachi",
-      "population": 13004135,
-      "country_id": 1168579,
-      "country": "Pakistan",
-      "admin1": "Punjab",
-      "admin2": "Lahore District"
-    },
-        ],
-}
-export const cities = temporaryData.results.map((r)=> ({
-    id: r.id,
-    name: r.name,
-    lat: r.latitude,
-    lon: r.longitude
-}))
 
 async function loadReadings() {
-    store.setState({ status: "loading"});
-    
-    try{
-        const readings = await getCurrent(cities);
+  const currentState = store.getState();
+  const targetCities = currentState.cities || [];
 
-        const readingsById = {};
-        
-        for (let i = 0; i < cities.length; i++) {
-            readingsById[cities[i].id] = readings[i];
-        }
-        store.setState({ cities, readings: readingsById, status: "success", error: null })
-    }catch(error){
-        store.setState({ status: "error", error: error.message});
-    };
-};
+  if (targetCities.length === 0) {
+    store.setState({
+      cities: [],
+      readings: {},
+      status: "success",
+      error: null,
+    });
+    return;
+  }
+  store.setState({ status: "loading" });
 
-store.subscribe((state) => render(state, loadReadings));
+  try {
+    const readings = await getCurrent(targetCities);
+
+    const readingsById = {};
+
+    for (let i = 0; i < targetCities.length; i++) {
+      readingsById[targetCities[i].id] = readings[i];
+    }
+    store.setState({
+      cities: targetCities,
+      readings: readingsById,
+      status: "success",
+      error: null,
+    });
+  } catch (error) {
+    store.setState({ status: "error", error: error.message });
+  }
+}
+
+store.subscribe((state) => render(state, loadReadings, onRemove , onToggleSort));
+
+const container = document.getElementById("app");
+const searchContainer = document.getElementById("search-panel") || container;
+
+async function onSelect(city) {
+  const normalizedCity = {
+    id: city.id,
+    name: city.name,
+    lon: city.longitude ?? city.lon,
+    lat: city.latitude ?? city.lat,
+    region: city.admin1 ?? city.region,
+    country: city.country,
+  };
+
+  const currentState = store.getState();
+  const exists = currentState.cities.some((citi) => {
+    return citi.id === normalizedCity.id;
+  });
+  let nextCities = null;
+  if (exists) {
+    store.setState({ notice: "Already added" });
+    return;
+  }
+  if (currentState.cities.length >= 8) {
+    store.setState({ notice: "Maximum 8 cities allowed" });
+    return;
+  }
+  nextCities = [...currentState.cities, normalizedCity];
+  saveCities(nextCities);
+  store.setState({
+    cities: nextCities,
+    status: "loading",
+    error: null,
+    notice: null,
+  });
+  try {
+    const response = await getCurrent(nextCities);
+    const readingsById = { ...currentState.readings };
+
+    for (let i = 0; i < nextCities.length; i++) {
+      readingsById[nextCities[i].id] = response[i];
+    }
+    store.setState({
+      cities: nextCities,
+      readings: readingsById,
+      status: "success",
+      error: null,
+      notice: null,
+    });
+  } catch (error) {
+    store.setState({ status: "error", error: error.message, notice: null });
+  }
+}
+
+createSearchPanel(searchContainer, { onSelect });
+
+function onRemove(cityId) {
+  const currentState = store.getState();
+  const nextCities = currentState.cities.filter((city) => city.id !== cityId);
+
+  const nextReadings = { ...currentState.readings };
+  delete nextReadings[cityId];
+  saveCities(nextCities);
+
+  store.setState({
+    cities: nextCities,
+    readings: nextReadings,
+    status: "success",
+    error: null,
+    notice: null,
+  });
+}
+function onToggleSort() {
+  const currentOrder = store.getState().sortOrder || "worst-first";
+  const nextOrder = currentOrder === "worst-first" ? "best-first" : "worst-first";
+  store.setState({ sortOrder: nextOrder});
+}
 loadReadings();
