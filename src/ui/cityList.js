@@ -1,15 +1,23 @@
+import { getWeatherLabel } from "../utils/weather.js";
 import { getAqiCategory } from "../utils/aqi.js";
+
 let currentOnRemove = null;
 let currentOnToggleSort = null;
 let currentSortOrder = null;
+
 export function render(state, onRetry, onRemove, onToggleSort) {
-  const container = document.getElementById("app");
+  const appContainer = document.getElementById("app");
+  const container = document.getElementById("cards-container");
+  const elseContainer = document.getElementById("else-container");
+
   if (!container) return;
   container.textContent = "";
+
   const activeOrder = state.sortOrder || "worst-first";
   currentOnRemove = onRemove;
   currentOnToggleSort = onToggleSort;
   currentSortOrder = activeOrder;
+
   if (typeof state.notice === "string" && state.notice.trim().length > 0) {
     const banner = document.createElement("div");
     banner.textContent = state.notice;
@@ -17,8 +25,9 @@ export function render(state, onRetry, onRemove, onToggleSort) {
     container.prepend(banner);
   }
 
-  if (container.dataset.delegated !== "true") {
-    container.addEventListener("click", (e) => {
+  const delegateRoot = appContainer || container;
+  if (delegateRoot.dataset.delegated !== "true") {
+    delegateRoot.addEventListener("click", (e) => {
       const sortBtn = e.target.closest("[data-sort]");
       if (sortBtn) {
         const clickedSort = sortBtn.dataset.sort;
@@ -30,42 +39,56 @@ export function render(state, onRetry, onRemove, onToggleSort) {
       }
 
       const btn = e.target.closest('[data-action="remove"]');
-      if (!btn) return;
+      if (btn) {
+        const card = btn.closest("[data-id]");
+        const id = card?.dataset.id;
+        const parsedId = Number(id);
+        if (id && typeof currentOnRemove === "function") {
+          const targetId = Number.isFinite(parsedId) ? parsedId : id;
+          currentOnRemove(targetId);
+        }
+        return;
+      }
 
-      const card = btn.closest("[data-id]");
-      const id = card?.dataset.id;
-      const parsedId = Number(id);
-      Number.isFinite(parsedId);
-      if (id && typeof currentOnRemove === "function") {
-        const targetId = Number.isFinite(parsedId) ? parsedId : id;
-        currentOnRemove(targetId);
+      const card = e.target.closest("[data-id]");
+      if (card?.dataset.id) {
+        window.location.hash = `#/city/${card.dataset.id}`;
       }
     });
-    container.dataset.delegated = "true";
+    delegateRoot.dataset.delegated = "true";
   }
-  const pillWrapper = document.createElement("div");
-  pillWrapper.className = "rounded-full inline-flex p-1 bg-gray-800 mb-4";
 
-  const worstBtn = document.createElement("button");
-  worstBtn.type = "button";
-  worstBtn.textContent = "Worst first";
-  worstBtn.className =
-    activeOrder === "worst-first"
-      ? "px-4 py-1.5 rounded-full bg-white text-gray-900 font-bold"
-      : "px-4 py-1.5 rounded-full text-gray-300";
-  worstBtn.dataset.sort = "worst-first";
+  if (elseContainer) {
+    elseContainer.querySelector("[data-back-link]")?.remove();
+    elseContainer.querySelector("[data-sort-wrapper]")?.remove();
 
-  const bestBtn = document.createElement("button");
-  bestBtn.type = "button";
-  bestBtn.textContent = "Best first";
-  bestBtn.className =
-    activeOrder === "best-first"
-      ? "px-4 py-1.5 rounded-full bg-white text-gray-900 font-bold"
-      : "px-4 py-1.5 rounded-full text-gray-300";
-  bestBtn.dataset.sort = "best-first";
+    if (Array.isArray(state.cities) && state.cities.length > 0) {
+      const pillWrapper = document.createElement("div");
+      pillWrapper.dataset.sortWrapper = "true";
+      pillWrapper.className = "rounded-full inline-flex p-1 bg-gray-800";
 
-  pillWrapper.append(worstBtn, bestBtn);
-  container.append(pillWrapper);
+      const worstBtn = document.createElement("button");
+      worstBtn.type = "button";
+      worstBtn.textContent = "Worst first";
+      worstBtn.className =
+        activeOrder === "worst-first"
+          ? "px-4 py-1.5 rounded-full bg-white text-gray-900 font-bold"
+          : "px-4 py-1.5 rounded-full text-gray-300";
+      worstBtn.dataset.sort = "worst-first";
+
+      const bestBtn = document.createElement("button");
+      bestBtn.type = "button";
+      bestBtn.textContent = "Best first";
+      bestBtn.className =
+        activeOrder === "best-first"
+          ? "px-4 py-1.5 rounded-full bg-white text-gray-900 font-bold"
+          : "px-4 py-1.5 rounded-full text-gray-300";
+      bestBtn.dataset.sort = "best-first";
+
+      pillWrapper.append(worstBtn, bestBtn);
+      elseContainer.append(pillWrapper);
+    }
+  }
 
   if (state.status === "success") {
     const cities = Array.isArray(state.cities) ? state.cities : [];
@@ -85,15 +108,19 @@ export function render(state, onRetry, onRemove, onToggleSort) {
     });
 
     sortedCities.forEach((city) => {
+      const weather = state.weather?.[city.id];
       const readings = state.readings?.[city.id];
-      const hasValidAqi =
-        typeof readings?.aqi === "number" && Number.isFinite(readings?.aqi);
-      const hasValidPm25 =
-        typeof readings?.pm25 === "number" && Number.isFinite(readings?.pm25);
+
+      const hasValidTemp = typeof weather?.temp === "number" && Number.isFinite(weather?.temp);
+      const hasValidWind = typeof weather?.windSpeed === "number" && Number.isFinite(weather?.windSpeed);
+      const hasValidAqi = typeof readings?.aqi === "number" && Number.isFinite(readings?.aqi);
+      const hasValidPm25 = typeof readings?.pm25 === "number" && Number.isFinite(readings?.pm25);
+      const weatherLabel = getWeatherLabel(weather?.weatherCode);
+
       const category = hasValidAqi ? getAqiCategory(readings?.aqi) : null;
 
       const card = document.createElement("div");
-      card.className = "bg-gray-500 h-74 w-50 rounded-2xl p-4";
+      card.className = "bg-gray-500 h-94 w-62 rounded-2xl p-4 cursor-pointer";
       card.dataset.id = String(city.id);
 
       const CityElName = document.createElement("h1");
@@ -133,11 +160,21 @@ export function render(state, onRetry, onRemove, onToggleSort) {
 
       categoryEl.append(categoryLabel, categoryBox);
 
+      const tempEl = document.createElement("div");
+      tempEl.textContent = hasValidTemp ? `Temperature: ${weather?.temp}°C` : "Temperature: N/A";
+
+      const windEl = document.createElement("div");
+      windEl.textContent = hasValidWind ? `Wind speed: ${weather?.windSpeed} km/h` : "Wind speed: N/A";
+
+      const weatherLabelEl = document.createElement("div");
+      weatherLabelEl.textContent = `Weather: ${weatherLabel}`;
+
       const removeBtn = document.createElement("button");
       removeBtn.type = "button";
-      removeBtn.className = "p-4 bg-red-400 rounded-2xl";
+      removeBtn.className = "p-4 bg-red-400 rounded-2xl cursor-pointer";
       removeBtn.textContent = "Remove";
       removeBtn.dataset.action = "remove";
+
       card.append(
         CityElName,
         locationEl,
@@ -146,28 +183,38 @@ export function render(state, onRetry, onRemove, onToggleSort) {
         meaningEl,
         pm25El,
         time,
+        weatherLabelEl,
+        tempEl,
+        windEl,
         removeBtn,
       );
       container.appendChild(card);
     });
   }
+
   if (state.status === "loading") {
-    const skeleton = document.createElement("div");
-    skeleton.className =
-      "bg-gray-400 animate-pulse h-74 w-50 rounded-2xl p-4 text-xl font-bold";
-    skeleton.textContent = "Loading data...";
-    container.appendChild(skeleton);
+    if (Array.isArray(state.cities) && state.cities.length > 0) {
+      const count = state.cities.length;
+      for (let i = 0; i < count; i++) {
+        const skeleton = document.createElement("div");
+        skeleton.className =
+          "bg-gray-400 animate-pulse h-94 w-62 rounded-2xl p-4 text-xl font-bold";
+        skeleton.textContent = "Loading data...";
+        container.appendChild(skeleton);
+      }
+    }
   }
 
   if (state.status === "error") {
     const errorBox = document.createElement("div");
-    errorBox.className = "bg-red-400 rounded-2xl h-74 w-50 p-4";
+    errorBox.className = "bg-red-400 rounded-2xl h-94 w-62 p-4";
 
     const errorMsg = document.createElement("p");
     errorMsg.textContent = state.error || "Failed to load data.";
 
     const retryBtn = document.createElement("button");
-    retryBtn.className = "p-4 bg-red-600 rounded-2xl";
+    retryBtn.type = "button";
+    retryBtn.className = "p-4 bg-red-600 rounded-2xl cursor-pointer";
     retryBtn.textContent = "Retry Again.";
     retryBtn.addEventListener("click", () => {
       if (typeof onRetry === "function") onRetry();

@@ -3,8 +3,15 @@ import { Store, initialState } from "./store.js";
 import { render } from "./ui/cityList.js";
 import { createSearchPanel } from "./ui/searchPanel.js";
 import { loadCities, saveCities } from "./storage.js";
+import { getWeather } from "./services/weatherService.js";
+import { initRouter } from "./router.js";
+import { renderCityDetails } from "./ui/cityDetail.js";
+
+
 const store = new Store({ ...initialState, cities: loadCities() });
 const stop = store.subscribe((state) => console.log("changed:", state.status));
+
+initRouter(({ cityId }) => { store.setState({ selectedCityId: cityId, notice: null }); });
 
 async function loadReadings() {
   const currentState = store.getState();
@@ -14,6 +21,7 @@ async function loadReadings() {
     store.setState({
       cities: [],
       readings: {},
+      weather: {},
       status: "success",
       error: null,
     });
@@ -21,29 +29,65 @@ async function loadReadings() {
   }
   store.setState({ status: "loading" });
 
-  try {
-    const readings = await getCurrent(targetCities);
+const [readingsRes, weatherRes] = await Promise.allSettled([getCurrent(targetCities), getWeather(targetCities)]);
 
-    const readingsById = {};
+if(readingsRes.status === 'rejected' && weatherRes.status === 'rejected'){
+  store.setState({status: 'error', notice: 'Data can not be loaded.', error: 'Data can not be loaded.'});
+  return;
+}
 
-    for (let i = 0; i < targetCities.length; i++) {
-      readingsById[targetCities[i].id] = readings[i];
-    }
-    store.setState({
-      cities: targetCities,
-      readings: readingsById,
-      status: "success",
-      error: null,
-    });
-  } catch (error) {
-    store.setState({ status: "error", error: error.message });
+let nextReadings = {...currentState.readings};
+if(readingsRes.status === 'fulfilled'){
+  for (let i = 0; i < targetCities.length; i++) {
+    nextReadings[targetCities[i].id] = readingsRes.value[i]
+    
   }
 }
 
-store.subscribe((state) => render(state, loadReadings, onRemove , onToggleSort));
+let nextWeather = { ...currentState.weather};
+if(weatherRes.status === 'fulfilled'){
+  nextWeather = {...currentState.weather, ...weatherRes.value}
+}
+
+let notice = null;
+if (readingsRes.status === "rejected") notice = "Air quality readings unavailable.";
+if (weatherRes.status === "rejected") notice = "Weather unavailable.";
+
+
+  store.setState({
+    cities: targetCities,
+    readings: nextReadings,
+    weather: nextWeather,
+    status: "success",
+    error: null,
+    notice,
+  });
+}
+
+store.subscribe((state) => {
+  const isDetailView = state.selectedCityId !== null;
+  const searchWrapper = searchContainer?.querySelector("[data-search-wrapper]");
+  if (searchWrapper) searchWrapper.hidden = isDetailView;
+
+  if (isDetailView) {
+    searchContainer?.querySelector("[data-sort-wrapper]")?.remove();
+    renderCityDetails(state, {
+      onBack: () => {
+        window.location.hash = "#/";
+      },
+      onRetry: loadReadings,
+    });
+  } else {
+    render(state, loadReadings, onRemove, onToggleSort);
+  }
+});
+
+
 
 const container = document.getElementById("app");
-const searchContainer = document.getElementById("search-panel") || container;
+const searchContainer = document.getElementById("else-container") || container;
+
+
 
 async function onSelect(city) {
   const normalizedCity = {
@@ -76,23 +120,39 @@ async function onSelect(city) {
     error: null,
     notice: null,
   });
-  try {
-    const response = await getCurrent(nextCities);
-    const readingsById = { ...currentState.readings };
+  const [readingsRes, weatherRes] = await Promise.allSettled([getCurrent(nextCities), getWeather(nextCities)]);
 
-    for (let i = 0; i < nextCities.length; i++) {
-      readingsById[nextCities[i].id] = response[i];
-    }
-    store.setState({
-      cities: nextCities,
-      readings: readingsById,
-      status: "success",
-      error: null,
-      notice: null,
-    });
-  } catch (error) {
-    store.setState({ status: "error", error: error.message, notice: null });
+if(readingsRes.status === 'rejected' && weatherRes.status === 'rejected'){
+  store.setState({status: 'error', notice: 'Data can not be loaded.',error: 'Data can not be loaded.'});
+  return;
+}
+
+let nextReadings = {...currentState.readings};
+if(readingsRes.status === 'fulfilled'){
+  for (let i = 0; i < nextCities.length; i++) {
+    nextReadings[nextCities[i].id] = readingsRes.value[i]
+    
   }
+}
+
+let nextWeather = { ...currentState.weather};
+if(weatherRes.status === 'fulfilled'){
+  nextWeather = {...currentState.weather, ...weatherRes.value}
+}
+
+let notice = null;
+if (readingsRes.status === "rejected") notice = "Air quality readings unavailable.";
+if (weatherRes.status === "rejected") notice = "Weather unavailable.";
+
+
+  store.setState({
+    cities: nextCities,
+    readings: nextReadings,
+    weather: nextWeather,
+    status: "success",
+    error: null,
+    notice,
+  });
 }
 
 createSearchPanel(searchContainer, { onSelect });
@@ -105,12 +165,20 @@ function onRemove(cityId) {
   delete nextReadings[cityId];
   saveCities(nextCities);
 
+  const nextWeather = { ...currentState.weather};
+  delete nextWeather[cityId];
+
+  if(currentState.selectedCityId === cityId){
+    window.location.hash = "#/"
+  }
+
   store.setState({
     cities: nextCities,
     readings: nextReadings,
     status: "success",
     error: null,
     notice: null,
+    weather:nextWeather,
   });
 }
 function onToggleSort() {
