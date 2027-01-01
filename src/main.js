@@ -63,7 +63,9 @@ if (weatherRes.status === "rejected") notice = "Weather unavailable.";
     notice,
   });
 }
-
+function onDismissNotice() {
+  store.setState({ notice: null });
+}
 store.subscribe((state) => {
   const isDetailView = state.selectedCityId !== null;
   const searchWrapper = searchContainer?.querySelector("[data-search-wrapper]");
@@ -78,7 +80,7 @@ store.subscribe((state) => {
       onRetry: loadReadings,
     });
   } else {
-    render(state, loadReadings, onRemove, onToggleSort);
+    render(state, loadReadings, onRemove, onToggleSort, onDismissNotice);
   }
 });
 

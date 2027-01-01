@@ -5,7 +5,7 @@ let currentOnRemove = null;
 let currentOnToggleSort = null;
 let currentSortOrder = null;
 
-export function render(state, onRetry, onRemove, onToggleSort) {
+export function render(state, onRetry, onRemove, onToggleSort, onDismissNotice) {
   const appContainer = document.getElementById("app");
   const container = document.getElementById("cards-container");
   const elseContainer = document.getElementById("else-container");
@@ -20,8 +20,22 @@ export function render(state, onRetry, onRemove, onToggleSort) {
 
   if (typeof state.notice === "string" && state.notice.trim().length > 0) {
     const banner = document.createElement("div");
-    banner.textContent = state.notice;
-    banner.className = "w-full h-12 bg-black text-white";
+    banner.className = "w-full h-12 bg-gray-500 text-white rounded-2xl font-bold p-3 flex items-center justify-between";
+
+    const messageEl = document.createElement("span");
+    messageEl.textContent = state.notice;
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.textContent = "×";
+    closeBtn.className = "px-2 text-xl cursor-pointer";
+    closeBtn.addEventListener("click", () => {
+      if (typeof onDismissNotice === "function") {
+        onDismissNotice();
+      }
+    });
+
+    banner.append(messageEl, closeBtn);
     container.prepend(banner);
   }
 

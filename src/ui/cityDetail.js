@@ -1,5 +1,7 @@
 import { getAqiCategory } from "../utils/aqi.js";
 import { getWeatherLabel } from "../utils/weather.js";
+import { getNext24Hours } from "../utils/aqi.js";
+import { createHourlyChart } from "./chart.js"
 
 export function renderCityDetails(state, { onBack, onRetry } = {}) {
     const container = document.getElementById('cards-container');
@@ -129,7 +131,10 @@ export function renderCityDetails(state, { onBack, onRetry } = {}) {
         weatherSection.append(weatherLabelEl, tempEl, windEl);
     }
 
-    detailsContainer.append(header, aqiSection, weatherSection);
+    const next24Hours = getNext24Hours(readings?.hourly, readings?.time);
+    const chartSection = createHourlyChart(next24Hours);
+
+    detailsContainer.append(header, aqiSection, chartSection, weatherSection);
     detailsContainer.className = "bg-gray-500 p-4 rounded-2xl"
     container.appendChild(detailsContainer);
 }

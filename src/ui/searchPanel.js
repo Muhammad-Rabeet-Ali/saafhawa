@@ -14,7 +14,8 @@ export const createSearchPanel = function (container, { onSelect } = {}) {
   inputEl.placeholder = "Search city (e.g Sargodha, Lahore)";
   inputEl.setAttribute("aria-label", "Search City");
   inputEl.className = "w-full p-3 rounded-xl bg-gray-700 text-white placeholder-gray-300";
-
+  inputEl.setAttribute("autocomplete", "off");
+  
   const resultListEl = document.createElement("ul");
   resultListEl.id = "search-results";
   resultListEl.className = "absolute left-0 right-0 mt-1 rounded-xl bg-gray-800 shadow-lg z-10 overflow-hidden empty:hidden";
