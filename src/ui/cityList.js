@@ -1,5 +1,6 @@
 import { getWeatherLabel } from "../utils/weather.js";
 import { getAqiCategory } from "../utils/aqi.js";
+import { formatDateTime } from "../utils/format.js";
 
 let currentOnRemove = null;
 let currentOnToggleSort = null;
@@ -18,6 +19,14 @@ export function render(state, onRetry, onRemove, onToggleSort, onDismissNotice) 
   currentOnToggleSort = onToggleSort;
   currentSortOrder = activeOrder;
 
+  if(state.cities.length > 0){
+  const bannerWrapper = document.createElement("div");
+  bannerWrapper.className = "w-full h-20 bg-gray-400 text-white rounded-2xl font-bold p-4";
+  const bannerHeading = document.createElement('h1');
+  bannerHeading.textContent = "Notes:-"
+  bannerWrapper.prepend(bannerHeading)
+  container.prepend(bannerWrapper);
+  }
   if (typeof state.notice === "string" && state.notice.trim().length > 0) {
     const banner = document.createElement("div");
     banner.className = "w-full h-12 bg-gray-500 text-white rounded-2xl font-bold p-3 flex items-center justify-between";
@@ -36,7 +45,7 @@ export function render(state, onRetry, onRemove, onToggleSort, onDismissNotice) 
     });
 
     banner.append(messageEl, closeBtn);
-    container.prepend(banner);
+    bannerWrapper.prepend(banner);
   }
 
   const delegateRoot = appContainer || container;
@@ -76,7 +85,7 @@ export function render(state, onRetry, onRemove, onToggleSort, onDismissNotice) 
     elseContainer.querySelector("[data-back-link]")?.remove();
     elseContainer.querySelector("[data-sort-wrapper]")?.remove();
 
-    if (Array.isArray(state.cities) && state.cities.length > 0) {
+    if (Array.isArray(state.cities) && state.cities.length > 1) {
       const pillWrapper = document.createElement("div");
       pillWrapper.dataset.sortWrapper = "true";
       pillWrapper.className = "rounded-full inline-flex p-1 bg-gray-800";
@@ -134,7 +143,7 @@ export function render(state, onRetry, onRemove, onToggleSort, onDismissNotice) 
       const category = hasValidAqi ? getAqiCategory(readings?.aqi) : null;
 
       const card = document.createElement("div");
-      card.className = "bg-gray-500 h-94 w-62 rounded-2xl p-4 cursor-pointer";
+      card.className = "bg-gray-500 h-94 w-70 rounded-2xl p-4 cursor-pointer";
       card.dataset.id = String(city.id);
 
       const CityElName = document.createElement("h1");
@@ -155,7 +164,7 @@ export function render(state, onRetry, onRemove, onToggleSort, onDismissNotice) 
 
       const time = document.createElement("div");
       time.textContent = readings?.time
-        ? `Updated at: ${readings?.time}`
+        ? `Updated at: ${formatDateTime(readings?.time)}`
         : "Updated at: N/A";
 
       const meaningEl = document.createElement("p");
@@ -212,7 +221,7 @@ export function render(state, onRetry, onRemove, onToggleSort, onDismissNotice) 
       for (let i = 0; i < count; i++) {
         const skeleton = document.createElement("div");
         skeleton.className =
-          "bg-gray-400 animate-pulse h-94 w-62 rounded-2xl p-4 text-xl font-bold";
+          "bg-gray-400 animate-pulse h-94 w-70 rounded-2xl p-4 text-xl font-bold";
         skeleton.textContent = "Loading data...";
         container.appendChild(skeleton);
       }
@@ -221,7 +230,7 @@ export function render(state, onRetry, onRemove, onToggleSort, onDismissNotice) 
 
   if (state.status === "error") {
     const errorBox = document.createElement("div");
-    errorBox.className = "bg-red-400 rounded-2xl h-94 w-62 p-4";
+    errorBox.className = "bg-red-400 rounded-2xl h-94 w-70 p-4";
 
     const errorMsg = document.createElement("p");
     errorMsg.textContent = state.error || "Failed to load data.";

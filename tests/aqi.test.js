@@ -1,5 +1,6 @@
 import { test, expect, describe } from "vitest";
 import { getAqiCategory, getNext24Hours } from "../src/utils/aqi";
+import { bestTimeToGoOut } from "../src/utils/aqi";
 
 test("aqi test", () => {
   expect(getAqiCategory(0).label).toBe("Good");
@@ -33,21 +34,47 @@ const hourly = {
     250, 260, 270, 280, 290, 300,
   ],
 };
+const Hourly = {
+  time: [
+    "2027-01-02T00:00",
+    "2027-01-02T01:00",
+    "2027-01-02T02:00",
+  ],
+  us_aqi: [350, 400, 380],
+};
 
 describe('getNext24Hours', ()=>{
-  test('checking pur func', ()=>{
+  test('checking pure func', ()=>{
     const result = getNext24Hours(hourly, "2027-01-01T05:30");
     expect(result).toHaveLength(24);
     expect(result[0]).toEqual({ time: "2027-01-01T05:00", aqi: 60 })
   })
 
-  test('checking pur func', ()=>{
+  test('checking pure func', ()=>{
     const result = getNext24Hours(hourly, "2099-01-01T00:00");
     expect(result).toHaveLength(24);
     expect(result[0]).toEqual({ time: "2027-01-01T00:00", aqi: 10 })
   })
-  test('checking pur func', ()=>{
+  test('checking pure func', ()=>{
     const result = getNext24Hours(null, "2027-01-01T05:30");
-    expect(result[0]).toEqual()
+    expect(result).toEqual([])
+  })
+});
+
+
+describe("bestTimeToGoOut", ()=>{
+  test('checking...', ()=>{
+    const result = bestTimeToGoOut(hourly, 0, 12);
+    expect(result).toEqual({ startTime: "2027-01-01T00:00", endTime: "2027-01-01T02:00", avgAqi: 15, isHazardous: false })
+  })
+
+  test('checking...', ()=>{
+    const result = bestTimeToGoOut(Hourly, 0);
+    expect(result.isHazardous).toBe(true);
+  })
+
+  test('checking...', ()=>{
+    const result = bestTimeToGoOut(null, 0);
+    expect(result).toBeNull();
   })
 })

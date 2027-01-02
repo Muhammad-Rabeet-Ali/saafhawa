@@ -30,4 +30,36 @@ export function getNext24Hours(hourly, currentTime) {
     }))
 }
 
-export function bestTimeToGoOut(hourly, fromIndex, hoursAhead = 12) {}
+export function bestTimeToGoOut(hourly, fromIndex, hoursAhead = 12) {
+    if(!Array.isArray(hourly?.time) || !Array.isArray(hourly?.us_aqi)){
+        return null;
+    }
+    const safeFromIndex = Number.isInteger(fromIndex) && fromIndex >= 0 ? fromIndex : 0;
+
+    let bestStart = -1;
+    let lowestAvg = Infinity;
+    const endIndex = Math.min(hourly.us_aqi.length, safeFromIndex + hoursAhead);
+
+    for (let i = safeFromIndex; i < endIndex - 1; i++) {
+        const aqi1 = hourly.us_aqi[i];
+        const aqi2 = hourly.us_aqi[i + 1];
+        if(Number.isFinite(aqi1) && Number.isFinite(aqi2)){
+            const avg = (aqi1 + aqi2) / 2
+            if(avg < lowestAvg){
+                lowestAvg = avg;
+                bestStart = i;
+            }
+        }
+    }
+
+    if(bestStart === -1){
+        return null;
+    }else{
+        return ({
+            startTime: hourly.time[bestStart],
+            endTime: hourly.time[bestStart + 2] ?? hourly.time[bestStart + 1],
+            avgAqi: Math.round(lowestAvg),
+            isHazardous: lowestAvg > 300,
+        })
+    }
+}
